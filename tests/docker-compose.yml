@@ -1,0 +1,13 @@
+# Overlay of tests/with-image.sh over docker-compose.yml: the build names its
+# image for this checkout, so the tests run on the image this build made,
+# whatever another checkout builds under mwaeckerlin/mailforward.
+
+services:
+  mailforward:
+    image: mailforward-test:${E2E_OWNER:?run the build through tests/with-image.sh}
+
+networks:
+  default:
+    labels:
+      mailservice.e2e-owner: ${E2E_OWNER:?run the build through tests/with-image.sh}
+      claude.machine-run: ${PACTA_LOCK_HOLDER_MACHINE:-}

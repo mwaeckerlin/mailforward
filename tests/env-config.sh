@@ -24,8 +24,24 @@ declare -a CONTAINERS
 _pass() { PASS=$((PASS + 1)); echo "  PASS  $1"; }
 _fail() { FAIL=$((FAIL + 1)); FAILED_NAMES+=("$1"); echo "  FAIL  $1: $2"; }
 
+# Only a container that this invocation created is carried on, by its id: a
+# docker command that creates a container prints its 64-hex id as the last
+# line, anything else is a failure and removes nothing.
+_created_id() {
+    local last="${1##*$'\n'}"
+    [[ "${last}" =~ ^[0-9a-f]{64}$ ]] && CID="${last}" || CID=""
+    [[ -n "${CID}" ]]
+}
+
+# a container that cannot be removed fails the run: it would stay behind
 _cleanup() {
-    [[ ${#CONTAINERS[@]} -gt 0 ]] && docker rm -f "${CONTAINERS[@]}" > /dev/null 2>&1
+    local status=$? output
+    trap - EXIT
+    if [[ ${#CONTAINERS[@]} -gt 0 ]] && ! output=$(docker rm -f "${CONTAINERS[@]}" 2>&1); then
+        echo "FAIL  the containers ${CONTAINERS[*]} could not be removed: ${output}" >&2
+        [[ ${status} -eq 0 ]] && status=1
+    fi
+    exit "${status}"
 }
 trap _cleanup EXIT
 
@@ -42,7 +58,12 @@ _image_exists() {
 _start() {
     local name="$1" i
     shift
-    CID=$(docker run -d --pull=never --network none -e MAILHOST=fwd.local "$@" "${IMAGE}")
+    local output
+    if ! output=$(docker run -d --pull=never --network none -e MAILHOST=fwd.local "$@" "${IMAGE}" 2>&1) || ! _created_id "${output}"; then
+        CID=""
+        _fail "${name}_started" "the container could not be started: ${output}"
+        return 1
+    fi
     CONTAINERS+=("${CID}")
     for i in $(seq 1 60); do
         if docker exec "${CID}" /usr/bin/init --healthcheck > /dev/null 2>&1; then

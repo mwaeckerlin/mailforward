@@ -1,4 +1,7 @@
-# Changelog
+- 2026-12-10 **3.5.4**
+    - The guide explains alias forwarding, DNS and TLS setup, persistence and development in separate sections.
+    - The default mail hostname follows `LOCAL_DOMAINS`, then the sorted alias domains, when `MAILHOST` is unset.
+    - The tests build and remove the image through one script, and a push cancels the running pipeline of an earlier commit of the same branch.
 
 - 2026-10-23 **3.5.3**
     - The weekly run also rebuilds the version lines 1, 2 and 3, published as `mwaeckerlin/mailforward:1`, `:2` and `:3` from the branches `1`, `2` and `3`, so every line gets the security fixes of its base images
