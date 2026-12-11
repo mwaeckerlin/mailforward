@@ -99,6 +99,57 @@ services:
 ```
 
 
+PROXY protocol
+--------------
+
+| Port | Service | Open |
+|------|---------|------|
+| 25 | MX, server-to-server mail | always |
+| 10025 | port 25 behind a load balancer, PROXY header required | `PROXY_PROTOCOL=yes` |
+
+The ingress of a docker swarm replaces the client's address with an
+address of the ingress network
+([moby/moby#25526](https://github.com/moby/moby/issues/25526)).
+Postfix then checks the blocklists, `mynetworks` and its connection
+limits against that address instead of the client's. A TCP load
+balancer such as HAProxy can hand on the real address in a PROXY header
+([PROXY protocol](https://www.haproxy.org/download/2.9/doc/proxy-protocol.txt),
+version 1 or 2).
+
+`PROXY_PROTOCOL` (default `no`): `yes` opens one more port beside each
+SMTP listener of `master.cf`, at the port number plus 10000, so 10025
+beside 25. Each is a copy of its service in `master.cf` with
+`smtpd_upstream_proxy_protocol = haproxy`
+(`postscreen_upstream_proxy_protocol` where postscreen serves the
+port). A connection to 10025 must start with a PROXY header of version
+1 or 2; postfix closes a connection without one before it sends a
+greeting. Postfix logs and checks the client's address from the header.
+Port 25 stays as it is and accepts no PROXY header, because containers
+of a stack connect to it directly. Any other value than `yes` or `no`
+stops the start with `invalid PROXY_PROTOCOL`.
+
+HAProxy forwards to the PROXY port with `send-proxy-v2` (or
+`send-proxy` for version 1) on its `server` line:
+
+```haproxy
+backend smtp
+    mode tcp
+    server mailforward mailforward:10025 send-proxy-v2
+```
+
+**Security: the PROXY port must stay unpublished.** Postfix has no
+list of trusted load balancers, so it believes the header of every
+connection on 10025. Whoever reaches that port can claim any client
+address: `127.0.0.1` from `mynetworks`, which skips the sender checks
+and the client blocklists of the recipient check, or an address that no
+blocklist lists. Publish only port 25, or only the load balancer's
+port, and keep 10025 reachable in the overlay network alone, where only
+the load balancer connects to it. The image leaves 10025 out of
+`EXPOSE`, so `docker run -P` does not publish it.
+
+Pinned by `tests/proxy-protocol.sh` (`npm test`).
+
+
 Related Mail Servers
 --------------------
 

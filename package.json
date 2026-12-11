@@ -1,12 +1,13 @@
 {
   "name": "@mwaeckerlin/mailforward",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "scripts": {
     "build": "docker compose build",
     "start": "docker compose up --build --force-recreate --remove-orphans",
     "start:daemon": "docker compose up -d --build --force-recreate --remove-orphans",
     "stop": "docker compose down",
     "deploy": "docker compose push",
-    "test": "bash tests/image-contract.sh mwaeckerlin/mailforward"
+    "test": "bash tests/image-contract.sh mwaeckerlin/mailforward && bash tests/proxy-protocol.sh mwaeckerlin/mailforward",
+    "test:proxy": "bash tests/proxy-protocol.sh mwaeckerlin/mailforward"
   }
 }
