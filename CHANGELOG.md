@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-12-11 **1.11.3**
+    - `PROXY_PROTOCOL=yes` (default `no`) opens 10025 beside 25 for a TCP load balancer such as HAProxy: it accepts only connections with a PROXY header of version 1 or 2, and postfix checks and logs the client address from the header instead of the address of the swarm ingress. The port must stay unpublished, because postfix believes the header of every connection on it. A value other than `yes` or `no` stops the start with `invalid PROXY_PROTOCOL`.
+
 - 2026-10-23 **1.11.2**
     - TLS on port 25 is set by `smtpd_tls_security_level` alone, `none` without a certificate and `may` with one, as before; the deprecated `smtpd_use_tls` beside it is gone
     - The deprecated `smtpd_tls_eecdh_grade = ultra` is gone: postfix 3.6 and later ignore its value and behave as with the default `auto`, so the TLS handshake does not change; postconf no longer warns about the configuration

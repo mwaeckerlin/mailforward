@@ -26,6 +26,10 @@ ENV MAILHOST=""
 ENV MAPPINGS=""
 ENV LOCAL_DOMAINS=""
 ENV GREYLIST=""
+# yes: open 10025 beside 25 for a PROXY header v1 or v2 (see start.sh and
+# README). 10025 stays out of EXPOSE: whoever reaches it can claim any
+# client address, so `docker run -P` must never publish it.
+ENV PROXY_PROTOCOL="no"
 EXPOSE 25
 VOLUME /etc/letsencrypt
 COPY --from=build / /
