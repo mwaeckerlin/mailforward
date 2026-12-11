@@ -1,6 +1,6 @@
 {
   "name": "@mwaeckerlin/mailforward",
-  "version": "3.5.4",
+  "version": "3.5.5",
   "scripts": {
     "build": "docker compose build",
     "start": "docker compose up --build --force-recreate --remove-orphans",
@@ -8,9 +8,10 @@
     "start:dev": "docker compose up --build --force-recreate --remove-orphans",
     "stop": "docker compose down",
     "deploy": "docker compose push",
-    "test": "bash tests/with-image.sh image-contract.sh config-validation.sh env-config.sh",
+    "test": "bash tests/with-image.sh image-contract.sh config-validation.sh env-config.sh proxy-protocol.sh",
     "test:image": "bash tests/with-image.sh image-contract.sh",
     "test:config": "bash tests/with-image.sh config-validation.sh",
-    "test:env": "bash tests/with-image.sh env-config.sh"
+    "test:env": "bash tests/with-image.sh env-config.sh",
+    "test:proxy": "bash tests/with-image.sh proxy-protocol.sh"
   }
 }

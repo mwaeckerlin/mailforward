@@ -79,6 +79,7 @@ _reject dnsbl_restriction     DNSBL_SERVERS "zen.spamhaus.org, permit"
 _reject rhsbl_injection       RHSBL_SERVERS $'dbl.spamhaus.org\nmynetworks = 0.0.0.0/0'
 _reject mynetworks_injection  MYNETWORKS    $'10.0.0.0/8\nsmtpd_tls_auth_only = no'
 _reject relayhost_bad         RELAYHOST     $'relay.example.com\nmynetworks = 0.0.0.0/0'
+_reject proxy_protocol_bad    PROXY_PROTOCOL "on"
 
 _accept defaults
 _accept explicit_values \
@@ -91,7 +92,8 @@ _accept explicit_values \
     -e MYNETWORKS='127.0.0.0/8, [::1]/128' \
     -e RELAYHOST=relay.example.com:587 \
     -e MESSAGE_SIZE_LIMIT=107374182400 \
-    -e SMTP_HARD_ERROR_LIMIT=20
+    -e SMTP_HARD_ERROR_LIMIT=20 \
+    -e PROXY_PROTOCOL=yes
 
 echo ""
 echo "==> Config validation results: ${PASS} passed, ${FAIL} failed"

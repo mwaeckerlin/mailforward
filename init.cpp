@@ -28,9 +28,13 @@ Behaviour (port of the former start.sh, contract unchanged):
      smtpd restrictions (unset keeps the baked-in zones; DISABLE_DNSBL
      drops them all). MYNETWORKS replaces the networks allowed to
      relay; RELAYHOST host or host:port relays all outbound mail.
-  7. postsuper queue sanity, then exec master in init mode (-i) as
+  7. PROXY_PROTOCOL=yes (default no) copies every smtpd and postscreen
+     listener of master.cf to its port + 10000 (smtp: 10025), accepting
+     only connections with a PROXY header v1 or v2. Pinned by
+     tests/proxy-protocol.sh.
+  8. postsuper queue sanity, then exec master in init mode (-i) as
      PID 1. maillog_file=/dev/stdout keeps logs on stdout.
-  8. Every env value is whitelist-validated before it is rendered into
+  9. Every env value is whitelist-validated before it is rendered into
      the virtual map or fed to postconf — a malformed value (a newline
      above all: config injection) aborts the start with a clear
      `invalid <VAR>` error. Pinned by tests/config-validation.sh.
@@ -342,6 +346,69 @@ configure_limits() {
             << ", smtpd_hard_error_limit=" << herr << std::endl;
 }
 
+// The port number of a master.cf inet service: `[host:]port`, the port
+// a number or one of the service names master.cf uses for SMTP.
+long
+service_port(const std::string &service) {
+  const auto colon = service.rfind(':');
+  const std::string port =
+      colon == std::string::npos ? service : service.substr(colon + 1);
+  if (port == "smtp") return 25;
+  if (port == "submission") return 587;
+  if (port == "smtps" || port == "submissions") return 465;
+  if (port.empty() || port.size() > 5 ||
+      port.find_first_not_of("0123456789") != std::string::npos)
+    throw std::runtime_error("master.cf service " + service +
+                             " names no port number");
+  return std::atol(port.c_str());
+}
+
+// PROXY_PROTOCOL=yes: a copy of each smtpd or postscreen listener at its
+// port + 10000 that requires a PROXY header v1 or v2. Postfix trusts every
+// header on these ports, so they must stay unpublished (see README).
+void
+configure_proxy_protocol() {
+  if (env_or("PROXY_PROTOCOL", "no") != "yes") return;
+  std::string listing;
+  if (run_capture({POSTCONF, "-M"}, listing) != 0)
+    throw std::runtime_error("postconf -M failed: " + listing);
+  std::istringstream lines(listing);
+  std::string entry, opened;
+  while (std::getline(lines, entry)) {
+    std::istringstream fields(entry);
+    std::string service, type, priv, unpriv, chroot, wakeup, maxproc, command;
+    fields >> service >> type >> priv >> unpriv >> chroot >> wakeup >> maxproc
+           >> command;
+    if (type != "inet" || (command != "smtpd" && command != "postscreen"))
+      continue;
+    // the copy an earlier start of this container made
+    if (entry.find("_upstream_proxy_protocol=") != std::string::npos)
+      continue;
+    const long port = service_port(service) + 10000;
+    if (port > 65535)
+      throw std::runtime_error("master.cf service " + service +
+                               " has no free port + 10000 for PROXY_PROTOCOL");
+    const auto colon = service.rfind(':');
+    const std::string name =
+        (colon == std::string::npos ? "" : service.substr(0, colon + 1)) +
+        std::to_string(port);
+    const std::string copy =
+        name + "/inet=" + name + entry.substr(service.size());
+    std::string out;
+    if (run_capture({POSTCONF, "-M", copy.c_str()}, out) != 0)
+      throw std::runtime_error("postconf -M " + copy + " failed: " + out);
+    const std::string proxy =
+        name + "/inet/" + command + "_upstream_proxy_protocol=haproxy";
+    if (run_capture({POSTCONF, "-P", proxy.c_str()}, out) != 0)
+      throw std::runtime_error("postconf -P " + proxy + " failed: " + out);
+    opened += (opened.empty() ? "" : ", ") + name + " (" + service + ")";
+  }
+  if (opened.empty())
+    throw std::runtime_error(
+        "PROXY_PROTOCOL=yes, but master.cf has no smtpd or postscreen listener");
+  std::cerr << "**** PROXY protocol listeners: " << opened << std::endl;
+}
+
 [[noreturn]] void
 exec_master() {
   std::string out;
@@ -396,6 +463,9 @@ int main(int argc, char *argv[]) try {
             env_or("MESSAGE_SIZE_LIMIT", "107374182400"), 0, 999999999999999L);
   check_num("SMTP_HARD_ERROR_LIMIT",
             env_or("SMTP_HARD_ERROR_LIMIT", "20"), 1, 1000000);
+  const std::string proxy_protocol = env_or("PROXY_PROTOCOL", "no");
+  if (proxy_protocol != "yes" && proxy_protocol != "no")
+    die_invalid("PROXY_PROTOCOL", proxy_protocol);
 
   if (argc > 1 && std::string(argv[1]) == "--healthcheck")
     return tcp_probe("127.0.0.1", 25);
@@ -438,6 +508,7 @@ int main(int argc, char *argv[]) try {
     throw std::runtime_error("postmap failed: " + out);
 
   configure_limits();
+  configure_proxy_protocol();
 
   std::cerr << "**** Starting postfix master (mailforward) for "
             << domain << ", forwarding: " << alias_domains << std::endl;

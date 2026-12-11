@@ -89,7 +89,10 @@ ENV CONTAINERNAME="mailforward" \
     MYNETWORKS="" \
     RELAYHOST="" \
     MESSAGE_SIZE_LIMIT="107374182400" \
-    SMTP_HARD_ERROR_LIMIT="20"
+    SMTP_HARD_ERROR_LIMIT="20" \
+    PROXY_PROTOCOL="no"
+# The PROXY port 10025 stays out of EXPOSE: whoever reaches it can claim
+# any client address, so `docker run -P` must never publish it.
 EXPOSE 25
 VOLUME /etc/letsencrypt
 # The mail queue MUST be persistent: postfix answers 250 as soon as a

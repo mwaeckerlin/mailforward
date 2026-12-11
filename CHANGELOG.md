@@ -1,3 +1,6 @@
+- 2026-12-11 **3.5.5**
+    - `PROXY_PROTOCOL=yes` (default `no`) opens 10025 beside 25 for a TCP load balancer such as HAProxy: it accepts only connections with a PROXY header of version 1 or 2, and postfix checks and logs the client address from the header instead of the address of the swarm ingress. The port must stay unpublished, because postfix believes the header of every connection on it. A value other than `yes` or `no` stops the start with `invalid PROXY_PROTOCOL`.
+
 - 2026-12-10 **3.5.4**
     - The guide explains alias forwarding, DNS and TLS setup, persistence and development in separate sections.
     - The default mail hostname follows `LOCAL_DOMAINS`, then the sorted alias domains, when `MAILHOST` is unset.
